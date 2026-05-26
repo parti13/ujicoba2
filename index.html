@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Asesmen Sumatif Akhir Tahun - ANBK</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {font-family: Arial, sans-serif; margin:0; background:#f9f9f9; color:#333;}
+    header {background:#004080; color:#fff; padding:15px; text-align:center;}
+    .container {display:flex; height:100vh;}
+    .sidebar {width:200px; background:#eee; overflow-y:auto; padding:10px;}
+    .sidebar button {display:block; width:100%; margin:5px 0; padding:10px; border:none; cursor:pointer;}
+    .sidebar button.answered {background:#4CAF50; color:#fff;}
+    .main {flex:1; padding:20px; overflow-y:auto;}
+    .question {margin-bottom:20px;}
+    .options button {display:block; margin:5px 0; padding:10px; width:100%; border:1px solid #ccc; cursor:pointer;}
+    .nav {margin-top:20px;}
+    .nav button {margin-right:10px; padding:10px;}
+    .timer {font-weight:bold; color:#d9534f;}
+    .overlay {position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(255,0,0,0.9); color:#fff; display:none; justify-content:center; align-items:center; flex-direction:column; z-index:9999;}
+    .overlay button {background:#4CAF50; color:#fff; padding:10px 20px; border:none; margin-top:20px; cursor:pointer;}
+    .home, .exam, .result, .guru {display:none; padding:20px;}
+    input, select {padding:10px; margin:5px 0; width:100%;}
+    .btn {padding:10px 20px; background:#004080; color:#fff; border:none; cursor:pointer;}
+    .btn:hover {background:#0066cc;}
+    table {width:100%; border-collapse:collapse; margin-top:20px;}
+    table, th, td {border:1px solid #ccc;}
+    th, td {padding:10px; text-align:left;}
+  </style>
+</head>
+<body>
+<header>
+  <h1>Asesmen Sumatif Akhir Tahun</h1>
+  <p>Mata Pelajaran: IPA | Kurikulum Merdeka | Kelas: SMP Kelas 7 | Durasi: 90 menit</p>
+</header>
+
+<div class="home">
+  <h2>Halaman Home</h2>
+  <label>Nama Siswa:</label><input id="nama" type="text">
+  <label>Kelas:</label><input id="kelas" type="text">
+  <label>NIS:</label><input id="nis" type="text">
+  <button class="btn" onclick="startExam()">Mulai Ujian</button>
+  <h3>Mode Guru</h3>
+  <input id="guruPass" type="password" placeholder="Password Guru">
+  <button class="btn" onclick="loginGuru()">Akses Guru</button>
+</div>
+
+<div class="container exam">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main">
+    <div class="timer" id="timer"></div>
+    <div class="question" id="question"></div>
+    <div class="options" id="options"></div>
+    <button onclick="toggleMark()">Tandai Ragu</button>
+    <div class="nav">
+      <button onclick="prevQuestion()">Previous</button>
+      <button onclick="nextQuestion()">Next</button>
+      <button onclick="submitExam()">Submit</button>
+    </div>
+  </div>
+</div>
+
+<div class="result">
+  <h2>Hasil Ujian</h2>
+  <div id="resultContent"></div>
+  <button class="btn" onclick="window.print()">Print</button>
+</div>
+
+<div class="guru">
+  <h2>Mode Guru</h2>
+  <button class="btn" onclick="addQuestion()">Tambah Soal</button>
+  <div id="guruContent"></div>
+</div>
+
+<div class="overlay" id="overlay">
+  <h1>JANGAN PINDAH TAB!</h1>
+  <p>Kembali dalam <span id="overlayTimer">10</span> detik atau ujian otomatis submit.</p>
+  <button onclick="returnToExam()">Kembali</button>
+</div>
+
+<script>
+const questions = [
+  {
+    id: 1,
+    content: "Manakah yang termasuk makhluk hidup?",
+    image: null,
+    options: ["Batu", "Pohon", "Air", "Plastik"],
+    answer: "Pohon",
+    difficulty: "REGULER",
+    explanation: "Makhluk hidup memiliki ciri pertumbuhan, pohon tumbuh."
+  },
+  {
+    id: 2,
+    content: "Interaksi antara komponen ekosistem disebut?",
+    image: null,
+    options: ["Fotosintesis", "Respirasi", "Interaksi Ekologi", "Penguapan"],
+    answer: "Interaksi Ekologi",
+    difficulty: "HOTS",
+    explanation: "Ekosistem terdiri dari interaksi antar komponen biotik dan abiotik."
+  }
+  // Tambahkan hingga 30 soal sesuai struktur
+];
+
+let currentQuestion = 0;
+let answers = {};
+let violations = 0;
+let timerInterval;
+let countdown = 90*60; // 90 menit
+
+function showHome(){document.querySelector('.home').style.display='block';}
+showHome();
+
+function startExam(){
+  document.querySelector('.home').style.display='none';
+  document.querySelector('.exam').style.display='flex';
+  renderSidebar();
+  loadQuestion();
+  startTimer();
+}
+
+function loginGuru(){
+  if(document.getElementById('guruPass').value==='123'){
+    document.querySelector('.home').style.display='none';
+    document.querySelector('.guru').style.display='block';
+    renderGuru();
+  } else alert('Password salah');
+}
+
+function renderSidebar(){
+  const sb=document.getElementById('sidebar'); sb.innerHTML='';
+  questions.forEach((q,i)=>{
+    const btn=document.createElement('button');
+    btn.textContent='Soal '+(i+1);
+    btn.onclick=()=>{currentQuestion=i;loadQuestion();}
+    if(answers[q.id]) btn.classList.add('answered');
+    sb.appendChild(btn);
+  });
+}
+
+function loadQuestion(){
+  const q=questions[currentQuestion];
+  document.getElementById('question').textContent=q.content;
+  const opt=document.getElementById('options'); opt.innerHTML='';
+  q.options.forEach(o=>{
+    const b=document.createElement('button');
+    b.textContent=o;
+    b.onclick=()=>{answers[q.id]=o;renderSidebar();saveAnswer(q.id,o);}
+    opt.appendChild(b);
+  });
+}
+
+function prevQuestion(){if(currentQuestion>0){currentQuestion--;loadQuestion();}}
+function nextQuestion(){if(currentQuestion<questions.length-1){currentQuestion++;loadQuestion();}}
+
+function toggleMark(){alert('Soal ditandai ragu.');}
+
+function startTimer(){
+  timerInterval=setInterval(()=>{
+    countdown--; 
+    let m=Math.floor(countdown/60), s=countdown%60;
+    document.getElementById('timer').textContent=`Sisa waktu: ${m}:${s}`;
+    if(countdown<=0) submitExam();
+  },1000);
+}
+
+function submitExam(){
+  clearInterval(timerInterval);
+  document.querySelector('.exam').style.display='none';
+  document.querySelector('.result').style.display='block';
+  renderResult();
+}
+
+function renderResult(){
+  let correct=0;
+  let content=`<p>Nama: ${document.getElementById('nama').value} | Kelas: ${document.getElementById('kelas').value} | NIS: ${document.getElementById('nis').value}</p>`;
+  content+=`<table><tr><th>No</th><th>Pertanyaan</th><th>Jawaban Siswa</th><th>Kunci</th><th>Penjelasan</th></tr>`;
+  questions.forEach((q,i)=>{
+    let ans=answers[q.id]||'-';
+    if(ans===q.answer) correct++;
+    content+=`<tr><td>${i+1}</td><td>${q.content}</td><td>${ans}</td><td>${q.answer}</td><td>${q.explanation}</td></tr>`;
+  });
+  content+=`</table>`;
+  let score=(correct/questions.length*100).toFixed(2);
+  content+=`<p>Nilai: ${score}%</p><p>Saran: Tingkatkan pemahaman konsep ekologi dan tata surya.</p>`;
+  document.getElementById('resultContent').innerHTML=content;
+}
+
+function
